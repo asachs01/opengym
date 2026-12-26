@@ -134,8 +134,11 @@ describe('the two clocks', () => {
 })
 
 describe('a watch\'s rest event', () => {
-  const ui = () => {
-    let timer = { endsAt: T + 60_000, total: 90, left: 60 }
+  // startWatchSync stamps the rest already on screen with Date.now(). Event times have to be
+  // after that stamp, and the rest's end after the clock applyEvents is given, or the events
+  // are ignored. A fixed T (2027-01-15) is already behind the weekly audit's +42d clock.
+  const ui = (now) => {
+    let timer = { endsAt: now + 60_000, total: 90, left: 60 }
     const calls = []
     const st = () => ({
       timer,
@@ -152,17 +155,21 @@ describe('a watch\'s rest event', () => {
     return startWatchSync({ useStore: store, useUI: { getState: u.getState, subscribe: () => () => {} } })
   }
   it('+15 there moves the phone\'s end; Skip there skips here (with its time, for the next hold\'s count-in)', async () => {
-    const S = S1(), u = ui()
+    const S = S1()
+    const base = Date.now()
+    const u = ui(base)
     const stop = await linked(u, S)
-    applyEvents([{ id: 'r1', type: 'rest', wid: 'w1', endsAt: T + 75_000, at: T - 1000 }], () => ({ S }), T)
-    applyEvents([{ id: 'r2', type: 'rest', wid: 'w1', endsAt: null, at: T - 500 }], () => ({ S }), T)
-    expect(u.calls).toEqual([['align', T + 75_000], ['skip', T - 500]])
-    expect(restAtFor('w1')).toBe(T - 500)
+    // Strictly after the stamp startWatchSync just wrote, including when Date.now() has not ticked.
+    const t = Math.max(Date.now(), restAtFor('w1') + 1) + 1000
+    applyEvents([{ id: 'r1', type: 'rest', wid: 'w1', endsAt: t + 75_000, at: t }], () => ({ S }), t + 1000)
+    applyEvents([{ id: 'r2', type: 'rest', wid: 'w1', endsAt: null, at: t + 500 }], () => ({ S }), t + 1000)
+    expect(u.calls).toEqual([['align', t + 75_000], ['skip', t + 500]])
+    expect(restAtFor('w1')).toBe(t + 500)
     // an older one that arrives after: nothing
-    applyEvents([{ id: 'r0', type: 'rest', wid: 'w1', endsAt: T + 99_000, at: T - 900 }], () => ({ S }), T)
+    applyEvents([{ id: 'r0', type: 'rest', wid: 'w1', endsAt: t + 99_000, at: t + 100 }], () => ({ S }), t + 1000)
     expect(u.calls).toHaveLength(2)
     // another workout's: nothing
-    applyEvents([{ id: 'r3', type: 'rest', wid: 'w2', endsAt: T + 99_000, at: T }], () => ({ S }), T)
+    applyEvents([{ id: 'r3', type: 'rest', wid: 'w2', endsAt: t + 99_000, at: t + 2000 }], () => ({ S }), t + 1000)
     expect(u.calls).toHaveLength(2)
     stop()
   })

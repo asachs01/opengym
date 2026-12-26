@@ -35,6 +35,7 @@ See the upstream sections below for the full release notes.
 - If anything still called the old `/oauth/*` or Aaron's MCP `npm run auth` token file, migrate
   to `/api/oauth/*` + Settings → API tokens / MCP remote docs.
 - Optional: set `COMPOSE_PROFILES=mcp` and `MCP=on` for HTTPS MCP.
+- Shipped `react-router-dom` is 7.18.8 and `cross-spawn` is 7.1.2 (same majors as v1.4.7) so the weekly dependency audit has no high or critical runtime advisories. `hono` stays on the moderate advisory upstream already ships.
 
 ---
 
